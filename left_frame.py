@@ -65,7 +65,7 @@ class InputFrame(ctk.CTkFrame):
         super().__init__(master=master,**kwargs)
     
         #variables/ logic
-        self.selectedOption = "video"
+        self.selectedOption = "audio"
         self.downloadNum = 1
 
 
@@ -105,7 +105,7 @@ class InputFrame(ctk.CTkFrame):
                                             text="Video",
                                             text_color=appColor["pblack"],
                                             font=("Consolas", 16),
-                                            fg_color=appColor["red"],
+                                            fg_color=appColor["grey"],
                                             hover_color=appColor["yellow"],
                                             corner_radius=30,
                                             height=40,
@@ -117,7 +117,7 @@ class InputFrame(ctk.CTkFrame):
                                             text="Audio",
                                             text_color=appColor["pblack"],
                                             font=("Consolas", 16),
-                                            fg_color=appColor["grey"],
+                                            fg_color=appColor["red"],
                                             hover_color=appColor["yellow"],
                                             corner_radius=30,
                                             height=40,

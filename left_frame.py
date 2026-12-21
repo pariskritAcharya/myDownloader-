@@ -2,8 +2,8 @@ import customtkinter as ctk
 from app_constants import appColor , appSettings
 
 from queue_handler import enqueue
-from mobile_transfer_usb import push_files_to_android
-import wifi_transfer
+
+# import wifi_transfer
 from file_manager import get_settings
 
 
@@ -182,35 +182,41 @@ class LeftFrame(ctk.CTkFrame):
         self.input_frame = InputFrame(master=self, fg_color ="transparent")
         self.input_frame.place(relx = 0, rely= 0, relwidth = 1, relheight= 1)
 
-        self.usb_transfer_button = ctk.CTkButton(master= self , text="USB Transfer" , command=push_files_to_android)
-        self.usb_transfer_button.place(relx = 0.6 ,rely = 0.01 , relwidth  = 0.1 , relheight= 0.04 )
-
         self.wifi_transfer_button = ctk.CTkButton(master= self , text="wifi Transfer" , command=self.show_qr_popup)
         self.wifi_transfer_button.place(relx = 0.75 ,rely = 0.01 , relwidth  = 0.1 , relheight= 0.04 )
         
         
 
 
-    # Attach this to your button's command parameter: command=self.show_qr_popup
-    def show_qr_popup(self):
-        settings = get_settings()
-        download_folder = settings["local_downloadFolder"]
 
-        # 1. Start server and get the RGB image
-        qr_pil_image = wifi_transfer.get_qr_image_and_start_server(download_folder)
+
+
+
+
+
+
+# AI code 
+
+    # # Attach this to your button's command parameter: command=self.show_qr_popup
+    # def show_qr_popup(self):
+    #     settings = get_settings()
+    #     download_folder = settings["local_downloadFolder"]
+
+    #     # 1. Start server and get the RGB image
+    #     qr_pil_image = wifi_transfer.get_qr_image_and_start_server(download_folder)
         
-        # 2. SAVE TO SELF: Prevent Python from deleting the image from memory
-        self.qr_ctk_image = ctk.CTkImage(light_image=qr_pil_image, dark_image=qr_pil_image, size=(250, 250))
+    #     # 2. SAVE TO SELF: Prevent Python from deleting the image from memory
+    #     self.qr_ctk_image = ctk.CTkImage(light_image=qr_pil_image, dark_image=qr_pil_image, size=(250, 250))
         
-        # 3. Create the popup window
-        popup = ctk.CTkToplevel(self)
-        popup.title("Wi-Fi Transfer")
-        popup.geometry("350x400")
-        popup.attributes("-topmost", True)
+    #     # 3. Create the popup window
+    #     popup = ctk.CTkToplevel(self)
+    #     popup.title("Wi-Fi Transfer")
+    #     popup.geometry("350x400")
+    #     popup.attributes("-topmost", True)
         
-        # 4. Display the QR code using the saved self variable
-        qr_label = ctk.CTkLabel(popup, text="", image=self.qr_ctk_image)
-        qr_label.pack(pady=20)
+    #     # 4. Display the QR code using the saved self variable
+    #     qr_label = ctk.CTkLabel(popup, text="", image=self.qr_ctk_image)
+    #     qr_label.pack(pady=20)
         
-        instruction_label = ctk.CTkLabel(popup, text="1. Connect phone to same Wi-Fi\n2. Scan with camera to download", font=("Arial", 14))
-        instruction_label.pack(pady=10)
+    #     instruction_label = ctk.CTkLabel(popup, text="1. Connect phone to same Wi-Fi\n2. Scan with camera to download", font=("Arial", 14))
+    #     instruction_label.pack(pady=10)

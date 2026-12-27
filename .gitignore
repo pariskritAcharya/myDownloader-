@@ -1,3 +1,4 @@
 downloads/
-saves/  
+saves/
+.venv/  
 *.pyc

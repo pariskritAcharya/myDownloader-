@@ -3,11 +3,15 @@ import qrcode
 from pathlib import Path
 from datetime import datetime
 import hashlib
-from flask import Flask, render_template
+import threading
+from flask import Flask, render_template,send_file
 from file_manager import get_settings
 
 
 app = Flask(__name__)
+files_map = {}
+files_lock = threading.Lock()
+
 
 @app.route("/")
 def home():
@@ -15,6 +19,19 @@ def home():
     return render_template("index.html",files = files)
 
 
+@app.route("/download/<file_id>")
+def download(file_id):
+    with files_lock:
+        fileDir = files_map[file_id]
+        file = Path(fileDir)
+        if file.is_file():
+
+            return send_file(
+            fileDir,
+            as_attachment=True,          # Forces the device to download instead of displaying in-browser
+            download_name=str(file.name) # Optional: renames the file on the user's device
+            )
+    
 
 
 def get_files():
@@ -22,8 +39,8 @@ def get_files():
     output_dir = settings.get("downloadFolder", "./downloads")
     print(output_dir)
     files = []
-    
-    def scan_folder(current_path,id):
+    new_files_map = {}
+    def scan_folder(current_path):
         folder =  Path(current_path)
         
 
@@ -31,25 +48,30 @@ def get_files():
             if item.is_dir():
                 scan_folder(current_path=item)
             elif item.is_file():
+                fileID =  hashlib.md5(str(item.resolve()).encode()).hexdigest()[:10]
+                fileDir = str(item.resolve())
                 timestamp = item.stat().st_birthtime 
                 date = datetime.fromtimestamp(timestamp).strftime("%Y-%m-%d")
                 file = {
-                    "id" : hashlib.md5(str(item.resolve()).encode()).hexdigest()[:10],
-                    "dir": str(item.resolve()),
-                    "name" : item.name,
+                    "id" : fileID,
+                    "dir": fileDir,
+                    "name" : item.name.split('.')[0],
                     "type" : item.suffix.lower(),
                     "date" : date,
                     "remark": ''
 
                 }
-                
+                new_files_map[fileID] = fileDir
                 files.append(file)
+        
     scan_folder(current_path=output_dir )
 
+    with files_lock:
+        files_map.update(new_files_map)
     if not files:
         return []   
     
-    files = sorted(files, key=lambda x: x["date"], reverse=True)
+    files = sorted(files, key=  lambda x: x["date"], reverse=True)
     
     latest_date =files[0]["date"]
     for file in files:
@@ -83,13 +105,11 @@ def generate_qr():
     ip = get_lan_ip()
     text = f"http://{ip}:8000"
     qr_image = qrcode.make(text)
-    qr_image.save("qr_code.png")
-    print(f"QR saved! Scan to open: {text}")
-
+    print(f"Scan Qr to open {text}")
+    return qr_image
 
 def run_server():
-    generate_qr()
-    app.run(host="0.0.0.0", port=8000, debug=False, threaded=True)
+   app.run(host="0.0.0.0", port=8000, debug=False, use_reloader=False, threaded=True)
 
 if __name__ == "__main__":
     run_server()

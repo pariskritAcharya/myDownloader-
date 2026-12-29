@@ -81,7 +81,7 @@
         .downloadButton:hover {
             opacity: 0.9;
         }
-        .downloadButton:visited{
+        .downloadButton.downloaded {
             background-color: rgb(255, 195, 75);
             color: var(--color-text);
         }
@@ -181,7 +181,7 @@
                             <p class="remark" >{{file.remark}}</p>
                         {% endif %}
                     </div> 
-                <a class="downloadButton" href="/download/{{file.id}}">Download</a>
+                <a class="downloadButton" href="/download/{{file.id}}" id={{file.id}}>Download</a>
                 </div>
             {% endfor %}
         {% endif %}
@@ -189,5 +189,29 @@
 
     
     </div>
+
+    <script>
+        const downloaded = JSON.parse(localStorage.getItem('downloadedIds')||'[]');
+        
+        for (const id of downloaded){
+            btn = document.getElementById(id);
+            if(btn)
+                btn.classList.add("downloaded");
+        }
+
+        const buttons = document.querySelectorAll('.downloadButton');
+        for (const btn of buttons) {
+            btn.addEventListener('click', () => {
+                btn.classList.add("downloaded");
+
+                if (!downloaded.includes(btn.id)) {
+                    downloaded.push(btn.id);
+                    localStorage.setItem('downloadedIds', JSON.stringify(downloaded));
+                }
+            });
+        }      
+    
+    
+    </script>
 </body>
 </html>

@@ -5,7 +5,7 @@ import os
 class ytDownloader:
     def __init__(self):
         settings = get_settings()    
-             
+        
         self.output_dir = settings.get("downloadFolder", "./downloads")
         self.quality = settings.get("audioQuality", "best")
         self.audioFormat = settings.get("audioFormat", "mp3")

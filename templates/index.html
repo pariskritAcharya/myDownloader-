@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>myDownloader | Transfer</title>
+    <style>
+       @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
+        :root {
+        --color-bg: #F8FAFC;        /* Soft off-white background */
+        --color-surface: #FFFFFF;   /* Crisp white for cards/sections */
+        --color-text: #0F172A;      /* Deep slate for readable text */
+        --color-accent: #4F46E5;    /* Vibrant indigo for buttons & links */
+        --color-remark: rgb(30, 136, 30);
+        
+        }
+
+        body{
+            background-color: var(--color-bg);
+
+            color: var(--color-text);
+            font-family: 'JetBrains Mono', 'Consolas', monospace;
+        }
+
+        .largeContainer {
+            position: absolute; /* or fixed */
+            left: 10vw;
+            
+            background-color: var(--color-surface);
+            width: 80vw;
+            min-height: 95%;
+            border-radius: 10px 10px 0 0;
+
+            margin-top: 1vh;
+
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            /* text-align: center; */
+
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+
+        }
+
+        
+        .innerContainer {
+            width: 90%;
+            max-width: 70vw;
+            box-sizing: border-box;
+            padding: 12px;
+            margin-bottom: 16px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+       
+        p{
+            padding:0 10px 0 10px;
+            min-width: 10vw;
+        }
+        
+       .downloadButton {
+            background-color: var(--color-accent);
+            color: var(--color-bg);
+            border-radius: 10px;
+            border: 0;
+            padding: 10px 16px;
+            margin: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+
+            /* Makes the <a> tag look and behave like a button */
+            text-decoration: none;
+            display: inline-block;
+            align-self: center;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+        .downloadButton:hover {
+            opacity: 0.9;
+        }
+        .downloadButton.downloaded {
+            background-color: rgb(255, 195, 75);
+            color: var(--color-text);
+        }
+        .fileinfo {
+            min-width: 0; /* Allows flex child to shrink properly */
+            flex: 1;
+            
+        }
+
+        .fileName{
+            font-size: large;
+        }
+
+        .fileDate{
+            color: grey;
+            font-size: medium;
+
+        }
+        .remark{
+            color: var(--color-remark); 
+            font-size: small;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                margin: 0;
+                background-color: var(--color-surface);
+            }
+
+            .largeContainer {
+                position: static;
+                width: 100%;
+                min-height: 100vh;
+                margin: 0;
+                border-radius: 0;
+                box-shadow: none;
+                padding: 12px;
+                box-sizing: border-box;
+            }
+
+            h2 {
+                font-size: 1.25rem;
+                margin: 8px 0 16px 0;
+            }
+
+            .innerContainer {
+                width: 100%;
+                max-width: 100%;
+                flex-direction: column;
+                align-items: stretch;
+                padding: 10px;
+                margin-bottom: 12px;
+            }
+
+            p {
+                margin: 4px 0;
+                padding: 0 4px;
+            }
+
+            .fileName {
+                font-size: 0.95rem;
+            }
+
+            .fileDate {
+                font-size: 0.8rem;
+            }
+
+            .remark {
+                font-size: 0.72rem;
+            }
+
+            .downloadButton {
+                text-align: center;
+                font-size: 0.9rem;
+                padding: 8px 14px;
+                margin: 8px 0 0 0;
+            }
+        }
+
+    </style>
+</head>
+<body>
+    <div class="largeContainer">
+        <h2>Files Stored</h2>
+       
+        
+        {% if not files %}
+            <p class="fileName">Empty use myDownloader to download files</p>
+        {% else %}
+            {% for file in files%}
+                <div class="innerContainer">
+                    <div class="fileinfo">
+                        <p class="fileName" id="{{file.name}}"> {{file.name}} </p> 
+                        <p class="fileType">{{file.type}}</p>
+                        <p class="fileDate">{{file.date}}</p>
+                        {% if file.remark != ''%}
+                            <p class="remark" >{{file.remark}}</p>
+                        {% endif %}
+                    </div> 
+                <a class="downloadButton" href="/download/{{file.id}}" id={{file.id}}>Download</a>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+
+    
+    </div>
+
+    <script>
+        const downloaded = JSON.parse(localStorage.getItem('downloadedIds')||'[]');
+        
+        for (const id of downloaded){
+            btn = document.getElementById(id);
+            if(btn)
+                btn.classList.add("downloaded");
+        }
+
+        const buttons = document.querySelectorAll('.downloadButton');
+        for (const btn of buttons) {
+            btn.addEventListener('click', () => {
+                btn.classList.add("downloaded");
+
+                if (!downloaded.includes(btn.id)) {
+                    downloaded.push(btn.id);
+                    localStorage.setItem('downloadedIds', JSON.stringify(downloaded));
+                }
+            });
+        }      
+    
+    
+    </script>
+</body>
+</html>

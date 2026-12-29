@@ -1,216 +1,448 @@
+import json
+import threading
+from tkinter import filedialog
+from urllib.parse import urlparse
 import customtkinter as ctk
-from app_constants import appColor , appSettings
-
+from app_constants import appColor, appSettings
+from file_manager import SETTINGS_FILE
 from queue_handler import enqueue
-from mobile_transfer_usb import push_files_to_android
-import wifi_transfer
-from file_manager import get_settings
+from server import generate_qr, run_server
 
 
+def is_valid_url(url: str) -> bool:
+    url = url.strip()
+    if not url:
+        return False
+    parsed = urlparse(url)
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc) and "." in parsed.netloc
 
+
+def load_settings() -> dict:
+    try:
+        with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {
+            "downloadFolder": "",
+            "local_downloadFolder": "",
+            "audioQuality": 320,
+            "audioFormat": "mp3",
+            "videoFormat": "mp4",
+        }
+
+
+def save_settings(data: dict) -> None:
+    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=4)
+
+
+class SettingsWindow(ctk.CTkToplevel):
+    def __init__(self, master):
+        super().__init__(master)
+        self.title("Settings")
+        self.configure(fg_color=appColor["card"])
+        self.geometry("460x440")
+        self.resizable(False, False)
+        self.attributes("-topmost", True)
+        self.after(100, self.lift)
+        self.after(100, self.focus_force)
+
+        settings = load_settings()
+
+        title = ctk.CTkLabel(
+            self,
+            text="Settings",
+            font=("Consolas", 18, "bold"),
+            text_color=appColor["text"],
+        )
+        title.pack(pady=(18, 12))
+
+        form = ctk.CTkFrame(self, fg_color="transparent")
+        form.pack(fill="both", expand=True, padx=24)
+
+        # Download Folder
+        ctk.CTkLabel(
+            form, text="Download Folder", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+        ).pack(fill="x", pady=(6, 2))
+        dl_row = ctk.CTkFrame(form, fg_color="transparent")
+        dl_row.pack(fill="x", pady=(0, 8))
+        self.download_folder_var = ctk.StringVar(value=settings.get("downloadFolder", ""))
+        ctk.CTkEntry(
+            dl_row,
+            textvariable=self.download_folder_var,
+            font=("Consolas", 13),
+            fg_color=appColor["bg"],
+            text_color=appColor["text"],
+            border_color=appColor["grey"],
+        ).pack(side="left", fill="x", expand=True, padx=(0, 8))
+        ctk.CTkButton(
+            dl_row,
+            text="Browse",
+            width=75,
+            font=("Consolas", 13),
+            fg_color=appColor["grey"],
+            hover_color="#d1d5db",
+            text_color=appColor["text"],
+            command=lambda: self._browse(self.download_folder_var),
+        ).pack(side="right")
+
+        # Local Download Folder
+        ctk.CTkLabel(
+            form, text="Local Download Folder", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+        ).pack(fill="x", pady=(6, 2))
+        local_row = ctk.CTkFrame(form, fg_color="transparent")
+        local_row.pack(fill="x", pady=(0, 8))
+        self.local_folder_var = ctk.StringVar(value=settings.get("local_downloadFolder", ""))
+        ctk.CTkEntry(
+            local_row,
+            textvariable=self.local_folder_var,
+            font=("Consolas", 13),
+            fg_color=appColor["bg"],
+            text_color=appColor["text"],
+            border_color=appColor["grey"],
+        ).pack(side="left", fill="x", expand=True, padx=(0, 8))
+        ctk.CTkButton(
+            local_row,
+            text="Browse",
+            width=75,
+            font=("Consolas", 13),
+            fg_color=appColor["grey"],
+            hover_color="#d1d5db",
+            text_color=appColor["text"],
+            command=lambda: self._browse(self.local_folder_var),
+        ).pack(side="right")
+
+        # Audio Quality
+        ctk.CTkLabel(
+            form, text="Audio Quality (kbps)", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+        ).pack(fill="x", pady=(6, 2))
+        self.audio_quality_var = ctk.StringVar(value=str(settings.get("audioQuality", 320)))
+        ctk.CTkOptionMenu(
+            form,
+            variable=self.audio_quality_var,
+            values=["128", "192", "256", "320"],
+            font=("Consolas", 13),
+            fg_color=appColor["bg"],
+            text_color=appColor["text"],
+            button_color=appColor["primary"],
+            button_hover_color=appColor["primary_hover"],
+        ).pack(fill="x", pady=(0, 8))
+
+        # Audio Format & Video Format side by side
+        fmt_row = ctk.CTkFrame(form, fg_color="transparent")
+        fmt_row.pack(fill="x", pady=(6, 8))
+
+        audio_col = ctk.CTkFrame(fmt_row, fg_color="transparent")
+        audio_col.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        ctk.CTkLabel(
+            audio_col, text="Audio Format", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+        ).pack(fill="x", pady=(0, 2))
+        self.audio_format_var = ctk.StringVar(value=settings.get("audioFormat", "mp3"))
+        ctk.CTkOptionMenu(
+            audio_col,
+            variable=self.audio_format_var,
+            values=["mp3", "m4a", "wav", "ogg", "flac"],
+            font=("Consolas", 13),
+            fg_color=appColor["bg"],
+            text_color=appColor["text"],
+            button_color=appColor["primary"],
+            button_hover_color=appColor["primary_hover"],
+        ).pack(fill="x")
+
+        video_col = ctk.CTkFrame(fmt_row, fg_color="transparent")
+        video_col.pack(side="right", fill="x", expand=True, padx=(8, 0))
+        ctk.CTkLabel(
+            video_col, text="Video Format", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+        ).pack(fill="x", pady=(0, 2))
+        self.video_format_var = ctk.StringVar(value=settings.get("videoFormat", "mp4"))
+        ctk.CTkOptionMenu(
+            video_col,
+            variable=self.video_format_var,
+            values=["mp4", "mkv", "webm"],
+            font=("Consolas", 13),
+            fg_color=appColor["bg"],
+            text_color=appColor["text"],
+            button_color=appColor["primary"],
+            button_hover_color=appColor["primary_hover"],
+        ).pack(fill="x")
+
+        # Save Button
+        ctk.CTkButton(
+            self,
+            text="Save Settings",
+            height=38,
+            font=("Consolas", 14),
+            fg_color=appColor["primary"],
+            hover_color=appColor["primary_hover"],
+            text_color="#ffffff",
+            corner_radius=10,
+            command=self._save_and_close,
+        ).pack(pady=(8, 18), padx=24, fill="x")
+
+    def _browse(self, target_var: ctk.StringVar):
+        folder = filedialog.askdirectory(initialdir=target_var.get() or None)
+        if folder:
+            target_var.set(folder)
+
+    def _save_and_close(self):
+        updated = {
+            "downloadFolder": self.download_folder_var.get().strip(),
+            "local_downloadFolder": self.local_folder_var.get().strip(),
+            "audioQuality": int(self.audio_quality_var.get()),
+            "audioFormat": self.audio_format_var.get(),
+            "videoFormat": self.video_format_var.get(),
+        }
+        save_settings(updated)
+        print("[Settings] Saved to settings.json")
+        self.destroy()
 
 
 class InputUrl(ctk.CTkFrame):
-    def __init__(self, master ,**kwargs):
+    def __init__(self, master, **kwargs):
         super().__init__(
-                            master=master,
-                            fg_color=appColor["red"],
-                            bg_color="transparent",
-                            corner_radius=100,
-                            **kwargs
-                        )
-        #constants and vars 
+            master=master,
+            fg_color=appColor["card"],
+            bg_color="transparent",
+            border_color=appColor["grey"],
+            border_width=2,
+            corner_radius=100,
+            **kwargs,
+        )
 
-
-        #search bar
+        # Search bar
         self.searchBar = ctk.CTkEntry(
-                                    master = self,
-                                    placeholder_text="Enter url of video / audio".capitalize(),
-                                    fg_color= appColor["red"],
-                                    text_color=appColor["pblack"],
-                                    placeholder_text_color=appColor["black"],
-                                    font=("Consolas", 16),
-                                    corner_radius=20,
-                                    border_color= appColor["red"],
-                                    
-                                 )
-        self.searchBar.pack(pady=5,padx = (30,10), expand=True ,side= "left" , fill = "both")
+            master=self,
+            placeholder_text="Enter url of video / audio".capitalize(),
+            fg_color="transparent",
+            text_color=appColor["text"],
+            placeholder_text_color=appColor["muted"],
+            font=("Consolas", 15),
+            border_width=0,
+        )
+        self.searchBar.pack(pady=5, padx=(25, 10), expand=True, side="left", fill="both")
 
-        
-
-        #button attached 
+        # Enter button (transparent background, text-only hover)
         self.enter_button = ctk.CTkButton(
-                                            master=self,
-                                            text="Enter",
-                                            width=15,
-                                            text_color=appColor["black"],
-                                            font=("Consolas", 16),
-                                            fg_color="transparent",
-                                            hover_color=appColor["red"],
-                                            command=self.master.send_input
-                                        )
+            master=self,
+            text="Enter",
+            width=60,
+            text_color=appColor["primary"],
+            font=("Consolas", 15),
+            fg_color="transparent",
+            hover=False,
+            corner_radius=0,
+            command=self.master.send_input,
+        )
+        self.enter_button.bind(
+            "<Enter>", lambda e: self.enter_button.configure(text_color=appColor["primary_hover"])
+        )
+        self.enter_button.bind(
+            "<Leave>", lambda e: self.enter_button.configure(text_color=appColor["primary"])
+        )
         self.searchBar.bind("<Return>", self.master.send_input)
-        self.enter_button.pack(side="left", padx=(0, 30),pady=5, fill="y")
+        self.enter_button.pack(side="left", padx=(0, 26), pady=12, fill="y")
 
     def get_inputURL(self, event=None):
-        url =  self.searchBar.get()
-        self.searchBar.delete(0,"end")
+        url = self.searchBar.get()
+        self.searchBar.delete(0, "end")
         self.searchBar.focus()
         print(url)
         return url
-    
+
 
 class InputFrame(ctk.CTkFrame):
-    def __init__(self,master,**kwargs):
-        super().__init__(master=master,**kwargs)
-    
-        #variables/ logic
-        self.selectedOption = "video"
+    def __init__(self, master, **kwargs):
+        super().__init__(master=master, **kwargs)
+
+        # Variables / logic
+        self.selectedOption = "audio"
         self.downloadNum = 1
 
-
-    
-        # UI elements
-
-        ## input url
+        # Input URL
         self.input_url = InputUrl(master=self)
-        self.input_url.place(relx = .2, rely=.40, relwidth = .70 , relheight= .09)
-        
+        self.input_url.place(relx=0.2, rely=0.40, relwidth=0.70, relheight=0.09)
 
-        #input Top Frame
+        # Input Top Frame
         self.buttonFrame = ctk.CTkFrame(master=self, fg_color="transparent")
-        
-        # number input 
+
+        # Number input
         self.entry_Number = ctk.StringVar()
         self.entry_Number.trace_add("write", self.validate_number)
-        self.number_input =ctk.CTkEntry(
-                                            master=self.buttonFrame,
-                                            text_color=appColor["pblack"],
-                                            font=("Consolas", 16),
-                                            fg_color=appColor["cream"],
-                                            border_color=appColor["red"], 
-                                            border_width=3,
-                                            justify = "center",
-                                            width=30,
-                                            textvariable=self.entry_Number,
-                                        )
+        self.number_input = ctk.CTkEntry(
+            master=self.buttonFrame,
+            text_color=appColor["text"],
+            font=("Consolas", 15),
+            fg_color=appColor["card"],
+            border_color=appColor["primary"],
+            border_width=2,
+            justify="center",
+            width=45,
+            textvariable=self.entry_Number,
+        )
         self.entry_Number.set("1")
-        
-        self.number_input.pack(side = "left" , padx = 10 , pady=5)
+        self.number_input.pack(side="left", padx=10, pady=5)
 
-        ## buttons
-        
+        # Video / Audio toggle buttons
         self.video_button = ctk.CTkButton(
-                                            master=self.buttonFrame,
-                                            text="Video",
-                                            text_color=appColor["pblack"],
-                                            font=("Consolas", 16),
-                                            fg_color=appColor["red"],
-                                            hover_color=appColor["yellow"],
-                                            corner_radius=30,
-                                            height=40,
-                                            command= self.vbutton_clicked,
-                                        )
-        self.video_button.pack(side = "left", padx = 10)
+            master=self.buttonFrame,
+            text="Video",
+            text_color=appColor["text"],
+            font=("Consolas", 15),
+            fg_color=appColor["grey"],
+            hover_color="#d1d5db",
+            corner_radius=30,
+            height=40,
+            command=self.vbutton_clicked,
+        )
+        self.video_button.pack(side="left", padx=10)
+
         self.audio_button = ctk.CTkButton(
-                                            master=self.buttonFrame,
-                                            text="Audio",
-                                            text_color=appColor["pblack"],
-                                            font=("Consolas", 16),
-                                            fg_color=appColor["grey"],
-                                            hover_color=appColor["yellow"],
-                                            corner_radius=30,
-                                            height=40,
-                                            command= self.abutton_clicked
-                                        )
-        self.audio_button.pack(side = "left", padx=10)
-        self.buttonFrame.place(relx = .35, rely=.30, relwidth = .40 , relheight= .1)
+            master=self.buttonFrame,
+            text="Audio",
+            text_color="#ffffff",
+            font=("Consolas", 15),
+            fg_color=appColor["primary"],
+            hover_color=appColor["primary_hover"],
+            corner_radius=30,
+            height=40,
+            command=self.abutton_clicked,
+        )
+        self.audio_button.pack(side="left", padx=10)
+        self.buttonFrame.place(relx=0.35, rely=0.30, relwidth=0.40, relheight=0.1)
+
     def vbutton_clicked(self):
         self.selectedOption = "video"
-        self.video_button.configure(fg_color = appColor["red"])
-        self.audio_button.configure(fg_color = appColor["grey"])
+        self.video_button.configure(
+            fg_color=appColor["primary"],
+            hover_color=appColor["primary_hover"],
+            text_color="#ffffff",
+        )
+        self.audio_button.configure(
+            fg_color=appColor["grey"],
+            hover_color="#d1d5db",
+            text_color=appColor["text"],
+        )
 
     def abutton_clicked(self):
-        self.selectedOption = "audio" 
-        self.video_button.configure(fg_color = appColor["grey"])
-        self.audio_button.configure(fg_color = appColor["red"])
+        self.selectedOption = "audio"
+        self.video_button.configure(
+            fg_color=appColor["grey"],
+            hover_color="#d1d5db",
+            text_color=appColor["text"],
+        )
+        self.audio_button.configure(
+            fg_color=appColor["primary"],
+            hover_color=appColor["primary_hover"],
+            text_color="#ffffff",
+        )
 
     def validate_number(self, var_name, index, mode):
-            current_text = self.entry_Number.get()
-            MAX_DOWNLOAD = appSettings["MAX_DOWNLOAD"]
-            if current_text == "":
-                return
-            if not current_text.isdigit():
-                # Revert the box to the last known valid number
-                self.entry_Number.set(str(self.downloadNum))
-                return
+        current_text = self.entry_Number.get()
+        MAX_DOWNLOAD = appSettings["MAX_DOWNLOAD"]
+        if current_text == "":
+            return
+        if not current_text.isdigit():
+            self.entry_Number.set(str(self.downloadNum))
+            return
 
-            number = int(current_text)
-            if number <= 0:
-                self.entry_Number.set("1")
-                self.downloadNum = 1
-            if number > MAX_DOWNLOAD:
-                self.entry_Number.set(str(MAX_DOWNLOAD))
-                self.downloadNum = MAX_DOWNLOAD
-            else:
-                self.downloadNum = number
+        number = int(current_text)
+        if number <= 0:
+            self.entry_Number.set("1")
+            self.downloadNum = 1
+        elif number > MAX_DOWNLOAD:
+            self.entry_Number.set(str(MAX_DOWNLOAD))
+            self.downloadNum = MAX_DOWNLOAD
+        else:
+            self.downloadNum = number
 
-    def send_input(self,event=None):
-        enqueue(self.input_url.get_inputURL(),self.selectedOption , self.downloadNum)
+    def send_input(self, event=None):
+        url = self.input_url.searchBar.get().strip()
+
+        if not is_valid_url(url):
+            print(f"[Invalid URL] Please enter a valid http/https URL: {url}")
+            self.input_url.configure(border_color="#ef4444")
+            self.after(1200, lambda: self.input_url.configure(border_color=appColor["grey"]))
+            return
+
+        self.input_url.get_inputURL()
+        enqueue(url, self.selectedOption, self.downloadNum)
 
 
-
-
-
-
-
-
-
-
-
-#################################################################3
-
-#left frame 
-
+# Left frame
 class LeftFrame(ctk.CTkFrame):
-    def __init__(self,master,**kwargs):
-        super().__init__(master=master,
-                         fg_color=appColor["cream"],
-                         corner_radius=0,
-                         **kwargs
-                         )
-        self.input_frame = InputFrame(master=self, fg_color ="transparent")
-        self.input_frame.place(relx = 0, rely= 0, relwidth = 1, relheight= 1)
+    def __init__(self, master, **kwargs):
+        super().__init__(
+            master=master,
+            fg_color=appColor["bg"],
+            corner_radius=0,
+            **kwargs,
+        )
+        self.input_frame = InputFrame(master=self, fg_color="transparent")
+        self.input_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
 
-        self.usb_transfer_button = ctk.CTkButton(master= self , text="USB Transfer" , command=push_files_to_android)
-        self.usb_transfer_button.place(relx = 0.6 ,rely = 0.01 , relwidth  = 0.1 , relheight= 0.04 )
+        # Wi-Fi Transfer button
+        self.my_wifi_transfer_button = ctk.CTkButton(
+            master=self,
+            text="Wi-Fi Transfer",
+            fg_color=appColor["card"],
+            hover_color=appColor["grey"],
+            text_color=appColor["primary"],
+            border_color=appColor["primary"],
+            border_width=2,
+            font=("Consolas", 14),
+            corner_radius=10,
+            height=36,
+            command=self.wifi_transfer_qr,
+        )
+        self.my_wifi_transfer_button.place(relx=0.71, rely=0.02, relwidth=0.18)
 
-        self.wifi_transfer_button = ctk.CTkButton(master= self , text="wifi Transfer" , command=self.show_qr_popup)
-        self.wifi_transfer_button.place(relx = 0.75 ,rely = 0.01 , relwidth  = 0.1 , relheight= 0.04 )
         
-        
+        self.settings_button = ctk.CTkButton(
+            master=self,
+            text="⚙",
+            width=36,
+            height=36,
+            fg_color="transparent",
+            hover=False,
+            border_width=0,
+            text_color=appColor["primary"],
+            font=("Segoe UI Symbol", 24),
+            corner_radius=0,
+            command=self.open_settings,
+        )
+        self.settings_button.bind(
+            "<Enter>", lambda e: self.settings_button.configure(text_color=appColor["primary_hover"])
+        )
+        self.settings_button.bind(
+            "<Leave>", lambda e: self.settings_button.configure(text_color=appColor["primary"])
+        )
+        self.settings_button.place(relx=0.905, rely=0.02)
 
+    def open_settings(self):
+        SettingsWindow(self)
 
-    # Attach this to your button's command parameter: command=self.show_qr_popup
-    def show_qr_popup(self):
-        settings = get_settings()
-        download_folder = settings["local_downloadFolder"]
+    def wifi_transfer_qr(self):
+        qr_window = ctk.CTkToplevel(self)
+        qr_window.title("Scan to Transfer")
+        qr_window.configure(fg_color=appColor["card"])
+        qr_window.geometry("350x400")
+        qr_window.attributes("-topmost", True)
+        qr_window.after(100, qr_window.lift)
+        qr_window.after(100, qr_window.focus_force)
 
-        # 1. Start server and get the RGB image
-        qr_pil_image = wifi_transfer.get_qr_image_and_start_server(download_folder)
-        
-        # 2. SAVE TO SELF: Prevent Python from deleting the image from memory
-        self.qr_ctk_image = ctk.CTkImage(light_image=qr_pil_image, dark_image=qr_pil_image, size=(250, 250))
-        
-        # 3. Create the popup window
-        popup = ctk.CTkToplevel(self)
-        popup.title("Wi-Fi Transfer")
-        popup.geometry("350x400")
-        popup.attributes("-topmost", True)
-        
-        # 4. Display the QR code using the saved self variable
-        qr_label = ctk.CTkLabel(popup, text="", image=self.qr_ctk_image)
-        qr_label.pack(pady=20)
-        
-        instruction_label = ctk.CTkLabel(popup, text="1. Connect phone to same Wi-Fi\n2. Scan with camera to download", font=("Arial", 14))
+        qr = generate_qr().get_image()
+        qr_image = ctk.CTkImage(light_image=qr, size=(250, 250))
+
+        label = ctk.CTkLabel(qr_window, image=qr_image, text="")
+        label.pack(padx=20, pady=(25, 10))
+        label.image = qr_image
+
+        instruction_label = ctk.CTkLabel(
+            qr_window,
+            text="1. Connect phone to same Wi-Fi\n2. Scan with camera to open website",
+            text_color=appColor["text"],
+            font=("Consolas", 13),
+        )
         instruction_label.pack(pady=10)
+
+        threading.Thread(target=run_server, daemon=True).start()

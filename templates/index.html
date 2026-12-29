@@ -88,6 +88,7 @@
         .fileinfo {
             min-width: 0; /* Allows flex child to shrink properly */
             flex: 1;
+            
         }
 
         .fileName{
@@ -165,37 +166,26 @@
 <body>
     <div class="largeContainer">
         <h2>Files Stored</h2>
+       
         
-        
-        
-        <div class="innerContainer">
-            <div class="fileinfo">
-                <p class="fileName" id="file_1">item 1dadhauidhahdaouldha onjjahdajs diadiakhdn asskjdh aidaikdh</p> 
-                <p class="fileDate">Dec 25 2026</p>
-                <p class="remark" >NEW</p>
-            </div> 
-           <a class="downloadButton" href="/download/filename1">Download</a>
-        </div>
-        
-        <div class="innerContainer">
-            <div class="fileinfo">
-                <p class="fileName" id="file_1">item 1dadhauidhahdaouldha onjjahdajs diadiakhdn asskjdh aidaikdh</p> 
-                <p class="fileDate">Dec 25 2026</p>
-                <p class="remark" >NEW</p>
-            </div> 
-           <a class="downloadButton" href="/download/filename2">Download</a>
-        </div>
-    
+        {% if not files %}
+            <p class="fileName">Empty use myDownloader to download files</p>
+        {% else %}
+            {% for file in files%}
+                <div class="innerContainer">
+                    <div class="fileinfo">
+                        <p class="fileName" id="{{file.name}}"> {{file.name}} </p> 
+                        <p class="fileType">{{file.type}}</p>
+                        <p class="fileDate">{{file.date}}</p>
+                        {% if file.remark != ''%}
+                            <p class="remark" >{{file.remark}}</p>
+                        {% endif %}
+                    </div> 
+                <a class="downloadButton" href="/download/{{file.id}}">Download</a>
+                </div>
+            {% endfor %}
+        {% endif %}
 
-        <div class="innerContainer">
-            <div class="fileinfo">
-                <p class="fileName" id="file_1">item 1dadhauidhahdaouldha onjjahdajs diadiakhdn asskjdh aidaikdh</p> 
-                <p class="fileDate">Dec 25 2026</p>
-                <p class="remark" >NEW</p>
-            </div> 
-           <a class="downloadButton" href="/download/filename2">Download</a>
-        </div>
-    
 
     
     </div>

@@ -6,9 +6,7 @@ app = Flask(__name__)
 
 @app.route("/")
 def home():
-    user_name = "Alex"
-    items = ["Python", "Flask", "Jinja2"]
-    return render_template("index.html", name=user_name, items=items, is_logged_in=True)
+    return render_template("index.html")
 
 def get_lan_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

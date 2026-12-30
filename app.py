@@ -1,16 +1,22 @@
+import ctypes
+import os
 import customtkinter as ctk
 from app_constants import appColor
 from left_frame import LeftFrame
 from right_frame import RightFrame
 from terminal import TerminalFrame
 from queue_handler import run_background_worker, download_queue
-from file_manager import get_queue
+from file_manager import get_queue, ICO_PATH
 
+#for logo in task bar
+ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("mydownloader.app.v1")
 
 class Mydownloader(ctk.CTk):
     def __init__(self):
         super().__init__()
-
+       
+        if os.path.exists(ICO_PATH):
+             self.after(200, lambda: self.iconbitmap(ICO_PATH))
         self.configure(fg_color=appColor["bg"])
         self.title("My Downloader")
         self.geometry("1280x720")
@@ -34,5 +40,7 @@ if __name__ == "__main__":
     run_background_worker()
 
     # Start app UI
-    app = Mydownloader()
+    app = Mydownloader()    
+    if os.path.exists(ICO_PATH):
+        app.iconbitmap(ICO_PATH)
     app.mainloop()

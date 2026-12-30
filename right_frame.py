@@ -1,5 +1,6 @@
 import json
 import os
+import webbrowser
 import customtkinter as ctk
 from app_constants import appColor
 from file_manager import HISTORY_FILE, QUEUE_FILE, SETTINGS_FILE, get_queue
@@ -37,7 +38,7 @@ class RightFrame(ctk.CTkFrame):
         self._last_queue_snapshot = None
         self._last_history_snapshot = None
 
-        # ---------- 1. Queue Header ----------
+        # Queue Header 
         self.header = ctk.CTkFrame(self, fg_color="transparent")
         self.header.pack(fill="x", padx=16, pady=(14, 6))
 
@@ -89,7 +90,7 @@ class RightFrame(ctk.CTkFrame):
         )
         self.reload_btn.pack(side="right")
 
-        # ---------- 2. Scrollable Queue Card ----------
+        # Scrollable Queue Card
         self.queue_frame = ctk.CTkScrollableFrame(
             self,
             fg_color=appColor["card"],
@@ -99,7 +100,7 @@ class RightFrame(ctk.CTkFrame):
         )
         self.queue_frame.pack(fill="both", expand=True, padx=14, pady=(0, 10))
 
-        # ---------- 3. History Header ----------
+        # History Header 
         self.history_header = ctk.CTkFrame(self, fg_color="transparent")
         self.history_header.pack(fill="x", padx=16, pady=(4, 6))
 
@@ -111,7 +112,7 @@ class RightFrame(ctk.CTkFrame):
         )
         self.history_title.pack(expand=True)
 
-        # ---------- 4. Scrollable History Card ----------
+        #  Scrollable History Card
         self.history_frame = ctk.CTkScrollableFrame(
             self,
             fg_color=appColor["card"],
@@ -130,15 +131,19 @@ class RightFrame(ctk.CTkFrame):
         os.makedirs(folder, exist_ok=True)
         os.startfile(folder)
 
+    def _open_url(self, url):
+        if url:
+            webbrowser.open(url)
+
     def _auto_refresh(self):
         self.refresh_all(force=False)
-        self.after(2000, self._auto_refresh)  # check every 2 seconds
+        self.after(1000, self._auto_refresh)  # check every 1 seconds
 
     def refresh_all(self, force=False):
         self.refresh_queue(force=force)
         self.refresh_history(force=force)
 
-    def _render_list(self, container, items, empty_text, on_delete):
+    def _render_list(self, container, items, empty_text, on_delete, clickable=False):
         for widget in container.winfo_children():
             widget.destroy()
 
@@ -153,8 +158,10 @@ class RightFrame(ctk.CTkFrame):
             return
 
         for idx, item in enumerate(items):
+            url = None
             if isinstance(item, dict):
                 label_text = item.get("title") or item.get("url", "Unknown")
+                url = item.get("url")
             elif isinstance(item, (list, tuple)):
                 label_text = str(item[0])
             else:
@@ -166,25 +173,42 @@ class RightFrame(ctk.CTkFrame):
             row = ctk.CTkFrame(container, fg_color="transparent")
             row.pack(fill="x", padx=6, pady=5)
 
-            name_lbl = ctk.CTkLabel(
-                row,
-                text=label_text,
-                font=("Consolas", 13),
-                text_color=appColor["text"],
-                anchor="w",
-            )
+            if clickable and url:
+                name_lbl = ctk.CTkLabel(
+                    row,
+                    text=label_text,
+                    font=("Consolas", 13),
+                    text_color=appColor["text"],
+                    anchor="w",
+                    cursor="hand2",
+                )
+                name_lbl.bind("<Button-1>", lambda e, u=url: self._open_url(u))
+                name_lbl.bind(
+                    "<Enter>", lambda e, lbl=name_lbl: lbl.configure(text_color=appColor["primary"])
+                )
+                name_lbl.bind(
+                    "<Leave>", lambda e, lbl=name_lbl: lbl.configure(text_color=appColor["text"])
+                )
+            else:
+                name_lbl = ctk.CTkLabel(
+                    row,
+                    text=label_text,
+                    font=("Consolas", 13),
+                    text_color=appColor["text"],
+                    anchor="w",
+                )
             name_lbl.pack(side="left", fill="x", expand=True, padx=(4, 6))
 
             del_btn = ctk.CTkButton(
                 row,
-                text="🗑",
+                text="🗑️",
                 width=32,
                 height=30,
                 font=("Segoe UI Emoji", 15),
                 fg_color="transparent",
-                hover_color=appColor["grey"],
+                hover=False,
                 text_color=appColor["text"],
-                corner_radius=8,
+                corner_radius=0,
                 command=lambda i=idx: on_delete(i),
             )
             del_btn.pack(side="right")
@@ -201,6 +225,7 @@ class RightFrame(ctk.CTkFrame):
             queue_items,
             "Queue is empty",
             self.delete_queue_item,
+            clickable=False,
         )
 
     def refresh_history(self, force=False):
@@ -215,6 +240,7 @@ class RightFrame(ctk.CTkFrame):
             history_items,
             "No download history",
             self.delete_history_item,
+            clickable=True,
         )
 
     def delete_queue_item(self, index):

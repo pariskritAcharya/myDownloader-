@@ -1,10 +1,11 @@
 import json
 import threading
+import tkinter as tk
 from tkinter import filedialog
 from urllib.parse import urlparse
 import customtkinter as ctk
 from app_constants import appColor, appSettings
-from file_manager import SETTINGS_FILE
+from file_manager import SETTINGS_FILE,ICO_PATH
 from queue_handler import enqueue
 from server import generate_qr, run_server
 
@@ -24,7 +25,6 @@ def load_settings() -> dict:
     except (FileNotFoundError, json.JSONDecodeError):
         return {
             "downloadFolder": "",
-            "local_downloadFolder": "",
             "audioQuality": 320,
             "audioFormat": "mp3",
             "videoFormat": "mp4",
@@ -41,11 +41,12 @@ class SettingsWindow(ctk.CTkToplevel):
         super().__init__(master)
         self.title("Settings")
         self.configure(fg_color=appColor["card"])
-        self.geometry("460x440")
+        self.geometry("460x360")
         self.resizable(False, False)
         self.attributes("-topmost", True)
         self.after(100, self.lift)
         self.after(100, self.focus_force)
+        self.after(200, lambda: self.wm_iconbitmap(default=ICO_PATH))
 
         settings = load_settings()
 
@@ -62,7 +63,11 @@ class SettingsWindow(ctk.CTkToplevel):
 
         # Download Folder
         ctk.CTkLabel(
-            form, text="Download Folder", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+            form,
+            text="Download Folder",
+            font=("Consolas", 13),
+            text_color=appColor["text"],
+            anchor="w",
         ).pack(fill="x", pady=(6, 2))
         dl_row = ctk.CTkFrame(form, fg_color="transparent")
         dl_row.pack(fill="x", pady=(0, 8))
@@ -86,35 +91,13 @@ class SettingsWindow(ctk.CTkToplevel):
             command=lambda: self._browse(self.download_folder_var),
         ).pack(side="right")
 
-        # Local Download Folder
-        ctk.CTkLabel(
-            form, text="Local Download Folder", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
-        ).pack(fill="x", pady=(6, 2))
-        local_row = ctk.CTkFrame(form, fg_color="transparent")
-        local_row.pack(fill="x", pady=(0, 8))
-        self.local_folder_var = ctk.StringVar(value=settings.get("local_downloadFolder", ""))
-        ctk.CTkEntry(
-            local_row,
-            textvariable=self.local_folder_var,
-            font=("Consolas", 13),
-            fg_color=appColor["bg"],
-            text_color=appColor["text"],
-            border_color=appColor["grey"],
-        ).pack(side="left", fill="x", expand=True, padx=(0, 8))
-        ctk.CTkButton(
-            local_row,
-            text="Browse",
-            width=75,
-            font=("Consolas", 13),
-            fg_color=appColor["grey"],
-            hover_color="#d1d5db",
-            text_color=appColor["text"],
-            command=lambda: self._browse(self.local_folder_var),
-        ).pack(side="right")
-
         # Audio Quality
         ctk.CTkLabel(
-            form, text="Audio Quality (kbps)", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+            form,
+            text="Audio Quality (kbps)",
+            font=("Consolas", 13),
+            text_color=appColor["text"],
+            anchor="w",
         ).pack(fill="x", pady=(6, 2))
         self.audio_quality_var = ctk.StringVar(value=str(settings.get("audioQuality", 320)))
         ctk.CTkOptionMenu(
@@ -126,6 +109,10 @@ class SettingsWindow(ctk.CTkToplevel):
             text_color=appColor["text"],
             button_color=appColor["primary"],
             button_hover_color=appColor["primary_hover"],
+            dropdown_fg_color=appColor["card"],
+            dropdown_text_color=appColor["text"],
+            dropdown_hover_color=appColor["grey"],
+            dropdown_font=("Consolas", 13),
         ).pack(fill="x", pady=(0, 8))
 
         # Audio Format & Video Format side by side
@@ -135,7 +122,11 @@ class SettingsWindow(ctk.CTkToplevel):
         audio_col = ctk.CTkFrame(fmt_row, fg_color="transparent")
         audio_col.pack(side="left", fill="x", expand=True, padx=(0, 8))
         ctk.CTkLabel(
-            audio_col, text="Audio Format", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+            audio_col,
+            text="Audio Format",
+            font=("Consolas", 13),
+            text_color=appColor["text"],
+            anchor="w",
         ).pack(fill="x", pady=(0, 2))
         self.audio_format_var = ctk.StringVar(value=settings.get("audioFormat", "mp3"))
         ctk.CTkOptionMenu(
@@ -147,12 +138,20 @@ class SettingsWindow(ctk.CTkToplevel):
             text_color=appColor["text"],
             button_color=appColor["primary"],
             button_hover_color=appColor["primary_hover"],
+            dropdown_fg_color=appColor["card"],
+            dropdown_text_color=appColor["text"],
+            dropdown_hover_color=appColor["grey"],
+            dropdown_font=("Consolas", 13),
         ).pack(fill="x")
 
         video_col = ctk.CTkFrame(fmt_row, fg_color="transparent")
         video_col.pack(side="right", fill="x", expand=True, padx=(8, 0))
         ctk.CTkLabel(
-            video_col, text="Video Format", font=("Consolas", 13), text_color=appColor["text"], anchor="w"
+            video_col,
+            text="Video Format",
+            font=("Consolas", 13),
+            text_color=appColor["text"],
+            anchor="w",
         ).pack(fill="x", pady=(0, 2))
         self.video_format_var = ctk.StringVar(value=settings.get("videoFormat", "mp4"))
         ctk.CTkOptionMenu(
@@ -164,6 +163,10 @@ class SettingsWindow(ctk.CTkToplevel):
             text_color=appColor["text"],
             button_color=appColor["primary"],
             button_hover_color=appColor["primary_hover"],
+            dropdown_fg_color=appColor["card"],
+            dropdown_text_color=appColor["text"],
+            dropdown_hover_color=appColor["grey"],
+            dropdown_font=("Consolas", 13),
         ).pack(fill="x")
 
         # Save Button
@@ -187,7 +190,6 @@ class SettingsWindow(ctk.CTkToplevel):
     def _save_and_close(self):
         updated = {
             "downloadFolder": self.download_folder_var.get().strip(),
-            "local_downloadFolder": self.local_folder_var.get().strip(),
             "audioQuality": int(self.audio_quality_var.get()),
             "audioFormat": self.audio_format_var.get(),
             "videoFormat": self.video_format_var.get(),
@@ -257,10 +259,31 @@ class InputFrame(ctk.CTkFrame):
         # Variables / logic
         self.selectedOption = "audio"
         self.downloadNum = 1
+        self._last_clipboard = ""
+        self._clipboard_job = None
 
         # Input URL
         self.input_url = InputUrl(master=self)
         self.input_url.place(relx=0.2, rely=0.40, relwidth=0.70, relheight=0.09)
+
+        # Clipboard copy checkbox (placed below URL input)
+        self.clipboard_var = ctk.BooleanVar(value=False)
+        self.clipboard_checkbox = ctk.CTkCheckBox(
+            master=self,
+            text="Clipboard copy",
+            variable=self.clipboard_var,
+            onvalue=True,
+            offvalue=False,
+            font=("Consolas", 14),
+            text_color=appColor["text"],
+            fg_color=appColor["primary"],
+            hover_color=appColor["primary_hover"],
+            border_color=appColor["muted"],
+            checkmark_color="#ffffff",
+            corner_radius=6,
+            command=self._toggle_clipboard,
+        )
+        self.clipboard_checkbox.place(relx=0.55, rely=0.53, anchor="center")
 
         # Input Top Frame
         self.buttonFrame = ctk.CTkFrame(master=self, fg_color="transparent")
@@ -309,6 +332,40 @@ class InputFrame(ctk.CTkFrame):
         )
         self.audio_button.pack(side="left", padx=10)
         self.buttonFrame.place(relx=0.35, rely=0.30, relwidth=0.40, relheight=0.1)
+
+    def _read_clipboard(self) -> str:
+        try:
+            return self.clipboard_get().strip()
+        except tk.TclError:
+            return ""
+
+    def _toggle_clipboard(self):
+        if self.clipboard_var.get():
+            # Snapshot current clipboard so checking the box doesn't re-process an old link
+            self._last_clipboard = self._read_clipboard()
+            self._poll_clipboard()
+            print("[Clipboard] Auto-copy enabled")
+        else:
+            if self._clipboard_job is not None:
+                self.after_cancel(self._clipboard_job)
+                self._clipboard_job = None
+            print("[Clipboard] Auto-copy disabled")
+
+    def _poll_clipboard(self):
+        if not self.clipboard_var.get():
+            self._clipboard_job = None
+            return
+
+        current = self._read_clipboard()
+        if current and current != self._last_clipboard:
+            self._last_clipboard = current
+            if is_valid_url(current):
+                print(f"[Clipboard] Detected: {current}")
+                self.input_url.searchBar.delete(0, "end")
+                self.input_url.searchBar.insert(0, current)
+                self.send_input()
+
+        self._clipboard_job = self.after(1000, self._poll_clipboard)
 
     def vbutton_clicked(self):
         self.selectedOption = "video"
@@ -396,7 +453,7 @@ class LeftFrame(ctk.CTkFrame):
         )
         self.my_wifi_transfer_button.place(relx=0.71, rely=0.02, relwidth=0.18)
 
-        
+        # Settings icon button (no box, text-only hover)
         self.settings_button = ctk.CTkButton(
             master=self,
             text="⚙",

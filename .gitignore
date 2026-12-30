@@ -1,4 +1,17 @@
-downloads/
+# PyInstaller & Inno Setup build outputs
+build/
+dist/
+installer_output/
+*.spec
+
+# Large external binary
+ffmpeg.exe
+
+# Local app data & downloads
 saves/
-.venv/  
+downloads/
+
+# Python environment & cache
+.venv/
+__pycache__/
 *.pyc

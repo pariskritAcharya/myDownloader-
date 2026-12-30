@@ -1,3 +1,5 @@
+
+
 appColor = {
     "bg": "#f4f5f7",          # Clean light surface (matches web background)
     "card": "#ffffff",        # Pure white for input bar & QR popup
@@ -13,3 +15,4 @@ appColor = {
 appSettings ={
     "MAX_DOWNLOAD" : 30,
 }
+
